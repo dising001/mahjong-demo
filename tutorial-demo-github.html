@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>麻将连连看 · 新手引导交互演示 (tutorial-02-20)</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --amber-bg: #fffbeb;
+      --amber-bd: #f59e0b;
+      --amber-tx: #78350f;
+      --danger: #dc2626;
+      --success: #16a34a;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 16px 12px 40px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .wrap { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .badge {
+      font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      background: #eff6ff; color: var(--primary); border: 1px solid #bfdbfe;
+    }
+    .btn {
+      font: inherit; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: #fff; color: var(--text); cursor: pointer;
+    }
+    .btn:hover { background: #f8fafc; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-amber { background: #f59e0b; border-color: #f59e0b; color: #fff; }
+    .btn-amber:hover { background: #d97706; }
+    .hud { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
+    .hud-k { font-size: 11px; color: var(--muted); }
+    .hud-v { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .combo-track { width: 100%; height: 5px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-top: 4px; }
+    .combo-fill { height: 100%; width: 0%; background: #f59e0b; transition: none; }
+
+    /* 新手引导提示条（紧贴棋盘正上方） */
+    .tut-banner {
+      width: 100%;
+      background: var(--amber-bg);
+      border: 2px solid var(--amber-bd);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      transition: opacity 0.3s ease;
+    }
+    .tut-banner.hidden { display: none; }
+    .tut-left { display: flex; align-items: flex-start; gap: 10px; flex: 1; min-width: 220px; }
+    .tut-step {
+      padding: 2px 8px; border-radius: 6px; background: #f59e0b; color: #fff;
+      font-size: 12px; font-weight: 800; flex-shrink: 0;
+    }
+    .tut-cn { font-size: 13px; font-weight: 700; color: var(--amber-tx); line-height: 1.4; }
+    .tut-en { font-size: 11px; color: #92400e; margin-top: 2px; line-height: 1.3; }
+    .tut-acts { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+    /* 棋盘 */
+    .board-wrap { width: 100%; display: flex; justify-content: center; overflow-x: auto; padding: 4px 0; }
+    #playBoard {
+      position: relative;
+      border-radius: 14px;
+      background: radial-gradient(circle at 50% 35%, #165947 0%, #0d3b2f 100%);
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.38);
+      user-select: none;
+    }
+    .tile {
+      position: absolute;
+      border-radius: 9px;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 82%, #e2e8f0 100%);
+      border: 1.5px solid #cbd5e1;
+      box-shadow: 0 4px 0 #94a3b8, 0 6px 10px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.15s ease;
+      user-select: none;
+    }
+    .tile:active { transform: translateY(1px); }
+    .tile.blocked {
+      filter: brightness(0.62) saturate(0.75);
+      cursor: not-allowed;
+    }
+    .tile.hint {
+      box-shadow: 0 0 0 3px #38bdf8, 0 0 16px 4px rgba(56, 189, 248, 0.85), 0 4px 0 #94a3b8 !important;
+    }
+    .tile.spotlight {
+      box-shadow: 0 0 0 3px #f59e0b, 0 0 18px 5px rgba(245, 158, 11, 0.9), 0 4px 0 #94a3b8 !important;
+      z-index: 70 !important;
+    }
+    .tile.shake { animation: tileShake 0.45s ease-in-out; }
+    @keyframes tileShake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-5px); }
+      40%, 80% { transform: translateX(5px); }
+    }
+    .tile-sym { font-size: 26px; font-weight: 900; line-height: 1; }
+    .tile-sub { font-size: 10px; font-weight: 700; margin-top: 3px; opacity: 0.85; }
+    .tile-lock {
+      position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-size: 22px; background: rgba(15, 23, 42, 0.35); border-radius: 8px; pointer-events: none;
+    }
+    .tut-hand {
+      position: absolute; right: -8px; bottom: -14px; font-size: 22px; pointer-events: none; z-index: 90;
+      animation: tutTap 0.9s infinite ease-in-out; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+    }
+    @keyframes tutTap {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(-3px, -5px) scale(0.88); }
+    }
+    .tut-hold-ring {
+      position: absolute; inset: -6px; border-radius: 11px; border: 3px solid #22c55e;
+      pointer-events: none; z-index: 95; animation: tutHoldPulse 0.5s linear forwards;
+    }
+    @keyframes tutHoldPulse {
+      from { transform: scale(1.18); opacity: 0.35; }
+      to { transform: scale(1); opacity: 1; }
+    }
+    .tut-drag-arrow {
+      position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%);
+      pointer-events: none; z-index: 130; color: #f59e0b; font-weight: 900; font-size: 19px;
+      white-space: nowrap; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.55));
+      animation: tutSlideRight 0.7s infinite ease-in-out;
+    }
+    @keyframes tutSlideRight {
+      0%, 100% { transform: translate(0, -50%); opacity: 0.75; }
+      50% { transform: translate(12px, -50%); opacity: 1; }
+    }
+
+    /* 暂存区 */
+    .slot-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 12px 0 6px; }
+    .slot-bar {
+      display: flex; justify-content: center; gap: 8px; padding: 10px; border-radius: 12px;
+      background: #f8fafc; border: 2px solid var(--border); transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .slot-bar.danger {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
+    }
+    .slot-cell {
+      width: 54px; height: 68px; border-radius: 9px; border: 1.5px dashed #cbd5e1;
+      background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+
+    /* 道具栏 */
+    .props { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+    .prop-btn {
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      padding: 8px 4px; border-radius: 10px; border: 1px solid var(--border);
+      background: #fff; cursor: pointer; font-size: 12px; font-weight: 700;
+    }
+    .prop-btn:hover:not(:disabled) { background: #f8fafc; border-color: #94a3b8; }
+    .prop-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .prop-cost { font-size: 10px; font-weight: 600; color: var(--danger); }
+
+    /* 结果与验收清单 */
+    .result-box {
+      margin-top: 12px; padding: 12px; border-radius: 12px;
+      background: #f0fdf4; border: 1.5px solid #86efac; text-align: center;
+    }
+    .result-box.hidden { display: none; }
+    .check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; font-size: 11px; }
+    .check-item {
+      padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border);
+      background: #f8fafc; color: var(--muted); display: flex; align-items: center; gap: 5px;
+    }
+    .check-item.done { background: #f0fdf4; border-color: #86efac; color: #166534; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card header">
+      <div class="title">
+        麻将连连看 · 新手引导交互演示
+        <span class="badge">tutorial-02-20 · 10对/2层/5花色</span>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <button id="btnCopyJson" class="btn">复制 Cocos JSON</button>
+        <button id="btnRestart" class="btn btn-primary">重头演示</button>
+      </div>
+    </div>
+
+    <div class="card hud">
+      <div><div class="hud-k">正计时</div><div id="hudTime" class="hud-v">00:00</div></div>
+      <div><div class="hud-k">当前得分</div><div id="hudScore" class="hud-v">0</div></div>
+      <div>
+        <div class="hud-k">连击 / 倍率</div>
+        <div id="hudCombo" class="hud-v">0 (1.0x)</div>
+        <div class="combo-track"><div id="comboBar" class="combo-fill"></div></div>
+      </div>
+      <div><div class="hud-k">剩余牌 / 可点</div><div id="hudRemain" class="hud-v">20 / 8</div></div>
+    </div>
+
+    <div class="card">
+      <!-- 提示条紧贴棋盘正上方 -->
+      <div id="tutorialBanner" class="tut-banner">
+        <div class="tut-left">
+          <span id="tutStepBadge" class="tut-step">A1</span>
+          <div>
+            <div id="tutMsgCn" class="tut-cn">点击亮起的麻将牌，放入下方暂存区。</div>
+            <div id="tutMsgEn" class="tut-en">Tap the highlighted tile to add it to the tray.</div>
+          </div>
+        </div>
+        <div id="tutActions" class="tut-acts"></div>
+      </div>
+
+      <div class="board-wrap">
+        <div id="playBoard"></div>
+      </div>
+
+      <div class="slot-head">
+        <span>暂存消除区（2张同花色自动消除，首关满槽免费保护×2）</span>
+        <span id="slotInfo">0 / 4 格</span>
+      </div>
+      <div id="slotBar" class="slot-bar"></div>
+
+      <div class="props">
+        <button id="btnUndo" class="prop-btn"><span>撤回 (<b id="cntUndo">3</b>)</span><span class="prop-cost">-50分</span></button>
+        <button id="btnHint" class="prop-btn"><span>提示 (<b id="cntHint">3</b>)</span><span class="prop-cost">-100分</span></button>
+        <button id="btnElim" class="prop-btn"><span>消除 (<b id="cntElim">1</b>)</span><span class="prop-cost">-200分</span></button>
+        <button id="btnShuffle" class="prop-btn"><span>洗牌 (<b id="cntShuffle">1</b>)</span><span class="prop-cost">-300分</span></button>
+      </div>
+
+      <div id="resultBox" class="result-box hidden">
+        <div id="resTitle" style="font-size:15px; font-weight:800; color:#166534;"></div>
+        <div id="resSub" style="font-size:12px; color:#15803d; margin-top:4px;"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="font-size:12px; font-weight:700; color:var(--text);">技术验收触发清单（实时点亮）</div>
+      <div id="checkGrid" class="check-grid"></div>
+    </div>
+  </div>
+
+  <script>
+    // 5种固定花色（零外部图片依赖，GitHub Pages直接渲染）
+    const SUITS = [
+      { id: 'W1', sym: '一', sub: '萬', color: '#dc2626' },
+      { id: 'FA', sym: '發', sub: '发财', color: '#15803d' },
+      { id: 'ZH', sym: '中', sub: '红中', color: '#b91c1c' },
+      { id: 'T1', sym: '●', sub: '一筒', color: '#1d4ed8' },
+      { id: 'S3', sym: 'Ⅲ', sub: '三条', color: '#0f766e' }
+    ];
+
+    // 固定10对（20张）宝石菱形 2层结构（L0:16 + L1:4），每花色严格2对（4张）
+    const RAW_TILES = [
+      [2,0,0],[3,0,0],
+      [1,1,0],[2,1,0],[3,1,0],[4,1,0],
+      [0,2,0],[1,2,0],[2,2,0],[3,2,0],[4,2,0],[5,2,0],
+      [1,3,0],[2,3,0],[3,3,0],[4,3,0],
+      [1,2,1],[4,2,1],
+      [2,1,1],[3,1,1]
+    ];
+    const FIXED_SUIT_IDX = [
+      2,2,
+      3,4,4,3,
+      0,2,1,1,2,0,
+      3,0,0,3,
+      1,1,
+      4,4
+    ];
+    const COLS = 6, ROWS = 4, COMBO_GAP_MS = 3500;
+
+    // Cocos LevelLayout.ts 排序导出JSON
+    const COCOS_JSON = (() => {
+      const positions = RAW_TILES.map(([x, y, z]) => [x * 2 - 5, y * 2 - 3, z]);
+      positions.sort((a, b) => a[2] - b[2] || (a[0] - a[1]) - (b[0] - b[1]) || b[1] - a[1] || a[0] - b[0]);
+      return {
+        pairs: 10,
+        positions,
+        editor: { columns: 6, rows: 4, layers: [{ x: 0, y: 0 }, { x: 0, y: 0 }] }
+      };
+    })();
+
+    const CHECK_ITEMS = [
+      ['A1', 'A1 点击首牌'], ['A2', 'A2 配对消除'], ['A3', 'A3 长按0.5s+箭头'], ['A4', 'A4 自由清盘(3s淡出)'],
+      ['P1', 'P1 左右夹牌提示'], ['P2', 'P2 上层压牌提示'], ['P3', 'P3 道具扣分确认'], ['P4', 'P4 剩1格红框预警'],
+      ['P5', 'P5 满槽保护×2'], ['P6', 'P6 首次3连击'], ['P7', 'P7 8秒闲置高亮'], ['P8', 'P8 清盘胜利结算']
+    ];
+
+    let game = null, gameGen = 0, rafId = null;
+
+    function startNewGame() {
+      gameGen++;
+      const tiles = RAW_TILES.map(([x, y, layer], uid) => ({
+        uid,
+        gx: x * 2 - 5,
+        gy: y * 2 - 3,
+        layer,
+        suit: SUITS[FIXED_SUIT_IDX[uid]],
+        state: 'board'
+      }));
+      game = {
+        tiles,
+        slots: [],
+        slotCap: 4,
+        score: 0,
+        itemPenalty: 0,
+        combo: 0,
+        maxCombo: 0,
+        lastMatchAt: 0,
+        startedAt: null,
+        endedAt: null,
+        status: 'playing',
+        items: { undo: 3, hint: 3, elim: 1, shuffle: 1 },
+        hintIds: [],
+        tut: {
+          step: 'A1', // A1 -> A2 -> A3 -> A4 -> DONE
+          skipped: false,
+          seen: {},
+          checked: {},
+          undoProtLeft: 2,
+          lastActionAt: performance.now(),
+          idleHinted: false
+        }
+      };
+      document.getElementById('resultBox').classList.add('hidden');
+      updateTutUI();
+      renderAll();
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function markCheck(key) {
+      if (!game || !game.tut) return;
+      game.tut.checked[key] = true;
+      renderChecklist();
+    }
+
+    function renderChecklist() {
+      const grid = document.getElementById('checkGrid');
+      grid.innerHTML = CHECK_ITEMS.map(([k, label]) => {
+        const ok = game && game.tut && game.tut.checked[k];
+        return `<div class="check-item ${ok ? 'done' : ''}">${ok ? '✅' : '⬜'} ${label}</div>`;
+      }).join('');
+    }
+
+    function isTopBlocked(t) {
+      return game.tiles.some(o => o.state === 'board' && o.layer > t.layer && Math.abs(o.gx - t.gx) < 2 && Math.abs(o.gy - t.gy) < 2);
+    }
+    function isLeftRightLocked(t) {
+      const hasL = game.tiles.some(o => o.state === 'board' && o.layer === t.layer && o.gx === t.gx - 2 && Math.abs(o.gy - t.gy) < 2);
+      const hasR = game.tiles.some(o => o.state === 'board' && o.layer === t.layer && o.gx === t.gx + 2 && Math.abs(o.gy - t.gy) < 2);
+      return hasL && hasR;
+    }
+    function isBlocked(t) { return isTopBlocked(t) || isLeftRightLocked(t); }
+
+    function getTutTargetUid() {
+      if (!game || !game.tut || game.tut.skipped) return -1;
+      if (game.tut.step === 'A1') return 6;
+      if (game.tut.step === 'A2') return 11;
+      if (game.tut.step === 'A3') return 16;
+      return -1;
+    }
+
+    function setTutBanner(badge, cn, en, extraBtnsHtml = '') {
+      const box = document.getElementById('tutorialBanner');
+      box.classList.remove('hidden');
+      document.getElementById('tutStepBadge').textContent = badge;
+      document.getElementById('tutMsgCn').textContent = cn;
+      document.getElementById('tutMsgEn').textContent = en;
+      const act = document.getElementById('tutActions');
+      act.innerHTML = extraBtnsHtml + '<button id="btnTutSkip" class="btn">跳过引导 / Skip</button>';
+      document.getElementById('btnTutSkip').onclick = () => {
+        game.tut.skipped = true;
+        game.tut.step = 'A4';
+        box.classList.add('hidden');
+        renderAll();
+      };
+    }
+
+    function updateTutUI() {
+      const box = document.getElementById('tutorialBanner');
+      if (!game || !game.tut || game.tut.skipped) { box.classList.add('hidden'); return; }
+      const st = game.tut.step;
+      if (st === 'A1') setTutBanner('A1', '点击亮起的麻将牌，放入下方暂存区。', 'Tap the highlighted tile to add it to the tray.');
+      else if (st === 'A2') setTutBanner('A2', '再点击相同的牌，即可配对消除！', 'Tap the matching tile to clear the pair!');
+      else if (st === 'A3') setTutBanner('A3', '长按上层牌0.5秒并拖动，可查看下方被压住的牌；松手自动回位。', 'Hold, then drag to peek underneath. Release to snap it back.');
+      else if (st === 'A4') setTutBanner('A4', '配对消除所有牌即可清盘！', 'Match pairs to clear the board!');
+    }
+
+    function awardMatch(a, b) {
+      a.state = 'cleared'; b.state = 'cleared';
+      const now = performance.now();
+      game.combo = (game.lastMatchAt && now - game.lastMatchAt <= COMBO_GAP_MS) ? game.combo + 1 : 1;
+      game.maxCombo = Math.max(game.maxCombo, game.combo);
+      game.lastMatchAt = now;
+      const mult = Math.min(2.0, 1.0 + (game.combo - 1) * 0.1);
+      game.score += Math.round(100 * mult);
+
+      if (game.tiles.every(t => t.state === 'cleared')) {
+        game.status = 'won';
+        game.endedAt = now;
+        markCheck('P8');
+        if (!game.tut.skipped) setTutBanner('P8', '清盘成功！你已掌握基本玩法，去挑战第一场比赛吧！', "Board cleared! You've got the basics.");
+        const total = Math.max(0, game.score + 1000 - game.itemPenalty);
+        document.getElementById('resultBox').classList.remove('hidden');
+        document.getElementById('resTitle').textContent = `清盘成功！最终得分 ${total}`;
+        document.getElementById('resSub').textContent = `消除分 ${game.score} + 清盘奖 1000 - 道具扣分 ${game.itemPenalty} · 最高 ${game.maxCombo} 连击`;
+      } else if (!game.tut.skipped) {
+        game.tut.lastActionAt = now;
+        game.tut.idleHinted = false;
+        if (game.tut.step === 'A2') {
+          markCheck('A2');
+          game.tut.step = 'A3';
+          updateTutUI();
+        } else if (game.combo === 3 && !game.tut.seen.P6) {
+          game.tut.seen.P6 = true;
+          markCheck('P6');
+          setTutBanner('P6', '3连击达成！快速连续消除可获更高加分。', '3-match combo! Keep matching to score more.');
+        }
+      }
+    }
+
+    function pushTileToSlotOrMatch(tile) {
+      tile.state = 'slot';
+      const idx = game.slots.findIndex(s => s.suit.id === tile.suit.id);
+      if (idx !== -1) {
+        const partner = game.slots.splice(idx, 1)[0];
+        awardMatch(partner, tile);
+      } else {
+        game.slots.push(tile);
+        if (game.slots.length >= game.slotCap) {
+          if (!game.tut.skipped && game.tut.undoProtLeft > 0) {
+            const back = game.slots.pop();
+            back.state = 'board';
+            game.tut.undoProtLeft--;
+            markCheck('P5');
+            setTutBanner('P5', `暂存区满了！本次为你免费退回（剩${game.tut.undoProtLeft}次保护），正式比赛满格会直接结束。`, "Tray full. Let's undo that move and try again.");
+          } else {
+            game.status = 'lost';
+            game.endedAt = performance.now();
+            document.getElementById('resultBox').classList.remove('hidden');
+            document.getElementById('resTitle').textContent = '暂存区已满 · 对局结束';
+            document.getElementById('resSub').textContent = '点击右上角「重头演示」可再次体验';
+          }
+        } else if (!game.tut.skipped && game.slots.length === game.slotCap - 1) {
+          markCheck('P4');
+          setTutBanner('P4', '暂存区只剩1格！优先配对已有花色。', 'One slot left! Match a tile in your tray.');
+        }
+      }
+    }
+
+    function onTileClick(tile) {
+      if (game.status !== 'playing' || tile.state !== 'board') return;
+      if (isBlocked(tile)) {
+        if (!game.tut.skipped && game.tut.step === 'A4') {
+          const topB = isTopBlocked(tile);
+          if (topB && !game.tut.seen.P2) {
+            game.tut.seen.P2 = true; markCheck('P2');
+            setTutBanner('P2', '这张牌被上层压住了，先消除上层牌。', 'Clear the tiles on top first.');
+          } else if (!topB && !game.tut.seen.P1) {
+            game.tut.seen.P1 = true; markCheck('P1');
+            setTutBanner('P1', '这张牌被左右夹住了，先消除边缘的牌解锁它。', 'Clear the tiles on either side to free this tile.');
+          }
+          const el = document.querySelector(`[data-uid="${tile.uid}"]`);
+          if (el) {
+            el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+            if (!topB) {
+              const lock = document.createElement('div');
+              lock.className = 'tile-lock'; lock.textContent = '🔒';
+              el.appendChild(lock);
+              setTimeout(() => lock.remove(), 1200);
+            }
+          }
+        }
+        return;
+      }
+
+      if (!game.tut.skipped) {
+        game.tut.lastActionAt = performance.now();
+        game.tut.idleHinted = false;
+        const st = game.tut.step;
+        if (st === 'A1' && tile.uid !== 6) return;
+        if (st === 'A2' && tile.uid !== 11) return;
+        if (st === 'A3') {
+          if (tile.uid === 16) setTutBanner('A3', '请长按0.5秒后再拖动查看下层牌！松手自动回位。', 'Hold for 0.5s, then drag to peek underneath.');
+          return;
+        }
+      }
+
+      if (!game.startedAt) game.startedAt = performance.now();
+      game.hintIds = [];
+      pushTileToSlotOrMatch(tile);
+      if (!game.tut.skipped) {
+        if (game.tut.step === 'A1' && tile.uid === 6) {
+          markCheck('A1');
+          game.tut.step = 'A2';
+          updateTutUI();
+        } else if (game.tut.step === 'A4' && game.slots.length <= game.slotCap - 2 && document.getElementById('tutStepBadge').textContent === 'P4') {
+          document.getElementById('tutorialBanner').classList.add('hidden');
+        }
+      }
+      renderAll();
+    }
+
+    function guardProp(key, cn, en, execFn) {
+      if (!game.tut.skipped) {
+        if (game.tut.step !== 'A4') return;
+        if (!game.tut.seen['P3_' + key]) {
+          game.tut.seen['P3_' + key] = true;
+          markCheck('P3');
+          const btns = `<button id="btnPropUse" class="btn btn-amber">使用 / Use</button><button id="btnPropCancel" class="btn">取消 / Cancel</button>`;
+          setTutBanner('P3', cn, en, btns);
+          document.getElementById('btnPropUse').onclick = () => {
+            document.getElementById('tutorialBanner').classList.add('hidden');
+            execFn();
+          };
+          document.getElementById('btnPropCancel').onclick = () => {
+            document.getElementById('tutorialBanner').classList.add('hidden');
+          };
+          return;
+        }
+      }
+      execFn();
+    }
+
+    document.getElementById('btnUndo').onclick = () => {
+      if (game.status !== 'playing' || game.items.undo <= 0 || game.slots.length === 0) return;
+      guardProp('undo', '撤回上一张放入暂存区的牌，每次扣50分。是否使用？', 'Undo last tile. Costs 50 pts.', () => {
+        const last = game.slots.pop();
+        last.state = 'board';
+        game.items.undo--; game.itemPenalty += 50;
+        renderAll();
+      });
+    };
+    document.getElementById('btnHint').onclick = () => {
+      if (game.status !== 'playing' || game.items.hint <= 0) return;
+      guardProp('hint', '高亮一对可消除的牌，每次扣100分。是否使用？', 'Highlight a match. Costs 100 pts.', () => {
+        const free = game.tiles.filter(t => t.state === 'board' && !isBlocked(t));
+        for (const s of game.slots) {
+          const hit = free.find(f => f.suit.id === s.suit.id);
+          if (hit) { game.items.hint--; game.itemPenalty += 100; game.hintIds = [hit.uid]; renderAll(); return; }
+        }
+        for (let i = 0; i < free.length; i++) {
+          for (let j = i + 1; j < free.length; j++) {
+            if (free[i].suit.id === free[j].suit.id) {
+              game.items.hint--; game.itemPenalty += 100; game.hintIds = [free[i].uid, free[j].uid]; renderAll(); return;
+            }
+          }
+        }
+      });
+    };
+    document.getElementById('btnElim').onclick = () => {
+      if (game.status !== 'playing' || game.items.elim <= 0) return;
+      guardProp('elim', '自动消除一对牌，每次扣200分。是否使用？', 'Auto-clear one pair. Costs 200 pts.', () => {
+        const board = game.tiles.filter(t => t.state === 'board');
+        if (game.slots.length > 0) {
+          const s = game.slots[0];
+          const hit = board.find(b => b.suit.id === s.suit.id);
+          if (hit) {
+            game.slots.shift(); game.items.elim--; game.itemPenalty += 200;
+            awardMatch(s, hit); renderAll(); return;
+          }
+        }
+        for (let i = 0; i < board.length; i++) {
+          for (let j = i + 1; j < board.length; j++) {
+            if (board[i].suit.id === board[j].suit.id) {
+              game.items.elim--; game.itemPenalty += 200;
+              awardMatch(board[i], board[j]); renderAll(); return;
+            }
+          }
+        }
+      });
+    };
+    document.getElementById('btnShuffle').onclick = () => {
+      if (game.status !== 'playing' || game.items.shuffle <= 0) return;
+      guardProp('shuffle', '重新打乱当前牌面，每次扣300分。是否使用？', 'Shuffle remaining tiles. Costs 300 pts.', () => {
+        const board = game.tiles.filter(t => t.state === 'board');
+        const arr = board.map(t => t.suit);
+        for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+        board.forEach((t, i) => t.suit = arr[i]);
+        game.items.shuffle--; game.itemPenalty += 300; game.hintIds = [];
+        renderAll();
+      });
+    };
+
+    function renderAll() {
+      const boardTiles = game.tiles.filter(t => t.state === 'board');
+      const freeTiles = boardTiles.filter(t => !isBlocked(t));
+      const mult = game.combo > 0 ? Math.min(2.0, 1.0 + (game.combo - 1) * 0.1) : 1.0;
+
+      document.getElementById('hudScore').textContent = Math.max(0, game.score - game.itemPenalty);
+      document.getElementById('hudCombo').textContent = `${game.combo} (${mult.toFixed(1)}x)`;
+      document.getElementById('hudRemain').textContent = `${boardTiles.length} / ${freeTiles.length}`;
+      document.getElementById('slotInfo').textContent = `${game.slots.length} / ${game.slotCap} 格`;
+      document.getElementById('cntUndo').textContent = game.items.undo;
+      document.getElementById('cntHint').textContent = game.items.hint;
+      document.getElementById('cntElim').textContent = game.items.elim;
+      document.getElementById('cntShuffle').textContent = game.items.shuffle;
+
+      const inActiveTut = !game.tut.skipped && game.tut.step !== 'A4' && game.tut.step !== 'DONE';
+      document.getElementById('btnUndo').disabled = inActiveTut || game.items.undo <= 0 || game.slots.length === 0;
+      document.getElementById('btnHint').disabled = inActiveTut || game.items.hint <= 0;
+      document.getElementById('btnElim').disabled = inActiveTut || game.items.elim <= 0;
+      document.getElementById('btnShuffle').disabled = inActiveTut || game.items.shuffle <= 0;
+
+      const stage = document.getElementById('playBoard');
+      const CW = 56, CH = 70, PAD = 22, PAD_TOP = 28;
+      stage.style.width = `${COLS * CW + PAD * 2}px`;
+      stage.style.height = `${ROWS * CH + PAD + PAD_TOP}px`;
+      stage.innerHTML = '';
+
+      const targetUid = getTutTargetUid();
+      const sorted = [...boardTiles].sort((a, b) => a.layer - b.layer || b.gy - a.gy || a.gx - b.gx);
+      for (const t of sorted) {
+        const col = t.gx / 2 + (COLS - 1) / 2;
+        const row = t.gy / 2 + (ROWS - 1) / 2;
+        const left = PAD + col * CW - t.layer * 2;
+        const top = PAD_TOP + (ROWS - 1 - row) * CH - t.layer * 5;
+        const blocked = isBlocked(t);
+        const isTarget = targetUid === t.uid;
+
+        const el = document.createElement('div');
+        el.dataset.uid = String(t.uid);
+        el.className = `tile ${blocked ? 'blocked' : ''} ${game.hintIds.includes(t.uid) ? 'hint' : ''} ${isTarget ? 'spotlight' : ''}`;
+        el.style.left = `${left + 2}px`;
+        el.style.top = `${top + 2}px`;
+        el.style.width = `${CW - 4}px`;
+        el.style.height = `${CH - 6}px`;
+        el.style.zIndex = String(10 + t.layer * 20);
+        el.innerHTML = `<div class="tile-sym" style="color:${t.suit.color}">${t.suit.sym}</div><div class="tile-sub" style="color:${t.suit.color}">${t.suit.sub}</div>`;
+
+        if (isTarget) {
+          const hand = document.createElement('span');
+          hand.className = 'tut-hand';
+          hand.textContent = game.tut.step === 'A3' ? '✊' : '👆';
+          el.appendChild(hand);
+        }
+
+        if (t.layer > 0 && !blocked) {
+          el.style.touchAction = 'none';
+          let holdTimer = null, dragging = false, wasLongPress = false, startX = 0, startY = 0, ringEl = null, arrowEl = null;
+          el.onpointerdown = (ev) => {
+            if (game.status !== 'playing') return;
+            startX = ev.clientX; startY = ev.clientY;
+            dragging = false; wasLongPress = false;
+            try { el.setPointerCapture(ev.pointerId); } catch {}
+            ringEl = document.createElement('div');
+            ringEl.className = 'tut-hold-ring';
+            el.appendChild(ringEl);
+            holdTimer = setTimeout(() => {
+              dragging = true;
+              wasLongPress = true;
+              el.style.zIndex = '120';
+              el.style.transition = 'none';
+              arrowEl = document.createElement('div');
+              arrowEl.className = 'tut-drag-arrow';
+              arrowEl.textContent = '┄➜';
+              el.appendChild(arrowEl);
+            }, 500);
+          };
+          el.onpointermove = (ev) => {
+            if (!dragging) return;
+            if (arrowEl) { arrowEl.remove(); arrowEl = null; }
+            el.style.transform = `translate(${ev.clientX - startX}px, ${ev.clientY - startY}px) scale(1.04)`;
+          };
+          const endHold = () => {
+            if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+            if (ringEl) { ringEl.remove(); ringEl = null; }
+            if (arrowEl) { arrowEl.remove(); arrowEl = null; }
+            if (dragging) {
+              dragging = false;
+              el.style.transition = 'transform 0.2s ease-out';
+              el.style.transform = 'translate(0px, 0px) scale(1)';
+              setTimeout(() => { el.style.zIndex = String(10 + t.layer * 20); }, 210);
+              if (wasLongPress && !game.tut.skipped && game.tut.step === 'A3' && t.uid === 16) {
+                markCheck('A3');
+                markCheck('A4');
+                game.tut.step = 'A4';
+                game.tut.lastActionAt = performance.now();
+                game.tut.idleHinted = false;
+                setTutBanner('A4', '配对消除所有牌即可清盘！', 'Match pairs to clear the board!');
+                const curGen = gameGen;
+                setTimeout(() => {
+                  if (!game || gameGen !== curGen || game.tut.skipped || game.status !== 'playing') return;
+                  if (document.getElementById('tutStepBadge').textContent === 'A4') {
+                    document.getElementById('tutorialBanner').classList.add('hidden');
+                  }
+                }, 3000);
+                setTimeout(() => renderAll(), 220);
+              }
+            }
+          };
+          el.onpointerup = endHold;
+          el.onpointercancel = endHold;
+          el.onclick = () => { if (!wasLongPress) onTileClick(t); wasLongPress = false; };
+        } else {
+          el.onclick = () => onTileClick(t);
+        }
+        stage.appendChild(el);
+      }
+
+      const bar = document.getElementById('slotBar');
+      bar.classList.toggle('danger', game.slots.length >= game.slotCap - 1);
+      bar.innerHTML = '';
+      for (let i = 0; i < game.slotCap; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'slot-cell';
+        const s = game.slots[i];
+        if (s) {
+          cell.style.borderStyle = 'solid';
+          cell.style.borderColor = '#94a3b8';
+          cell.innerHTML = `<div class="tile-sym" style="font-size:22px; color:${s.suit.color}">${s.suit.sym}</div><div class="tile-sub" style="color:${s.suit.color}">${s.suit.sub}</div>`;
+        }
+        bar.appendChild(cell);
+      }
+      renderChecklist();
+    }
+
+    function tick() {
+      if (!game) return;
+      const now = performance.now();
+      const sec = game.startedAt ? Math.floor(((game.endedAt || now) - game.startedAt) / 1000) : 0;
+      document.getElementById('hudTime').textContent = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+
+      const bar = document.getElementById('comboBar');
+      if (game.status === 'playing' && game.combo > 0) {
+        const remain = COMBO_GAP_MS - (now - game.lastMatchAt);
+        if (remain <= 0) {
+          game.combo = 0; bar.style.width = '0%';
+          document.getElementById('hudCombo').textContent = '0 (1.0x)';
+        } else {
+          bar.style.width = `${(remain / COMBO_GAP_MS) * 100}%`;
+        }
+      } else {
+        bar.style.width = '0%';
+      }
+
+      if (game.status === 'playing' && !game.tut.skipped && game.tut.step === 'A4' && !game.tut.idleHinted && (now - game.tut.lastActionAt >= 8000)) {
+        game.tut.idleHinted = true;
+        const free = game.tiles.filter(t => t.state === 'board' && !isBlocked(t));
+        let found = null;
+        for (const s of game.slots) {
+          const hit = free.find(f => f.suit.id === s.suit.id);
+          if (hit) { found = [hit.uid]; break; }
+        }
+        if (!found) {
+          for (let i = 0; i < free.length && !found; i++) {
+            for (let j = i + 1; j < free.length; j++) {
+              if (free[i].suit.id === free[j].suit.id) { found = [free[i].uid, free[j].uid]; break; }
+            }
+          }
+        }
+        if (found) {
+          game.hintIds = found;
+          markCheck('P7');
+          setTutBanner('P7', '试试配对这两张亮起的牌。', 'Try matching these two tiles.');
+          renderAll();
+        }
+      }
+      if (game.status === 'playing') rafId = requestAnimationFrame(tick);
+    }
+
+    document.getElementById('btnRestart').onclick = () => startNewGame();
+    document.getElementById('btnCopyJson').onclick = async (e) => {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(COCOS_JSON, null, 2));
+        e.target.textContent = '已复制 JSON';
+      } catch {
+        e.target.textContent = '复制失败';
+      }
+      setTimeout(() => e.target.textContent = '复制 Cocos JSON', 1500);
+    };
+
+    startNewGame();
+  </script>
+</body>
+</html>
